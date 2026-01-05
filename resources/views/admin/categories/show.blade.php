@@ -1,17 +1,16 @@
 @extends('layouts.admin')
 
-@section('title', 'Detail Kategori: ' . $category->name)
+@section('title', 'Detail Kategori' . $category->name)
 
 @section('content')
     <div class="container-fluid">
         <div class="row mb-3">
             <div class="col-sm-6">
-                <h1 class="m-0">Detail Kategori: {{ $category->name }}</h1>
-            </div>
-            <div class="col-sm-6 text-right">
-                <a href="{{ route('admin.categories.index') }}" class="btn btn-secondary">
+                <a href="{{ route('admin.categories.index') }}" class="btn btn-danger">
                     <i class="fas fa-arrow-left"></i> Kembali ke Daftar
                 </a>
+            </div>
+            <div class="col-sm-6 text-right">
                 <a href="{{ route('admin.categories.edit', $category->id) }}" class="btn btn-primary">
                     <i class="fas fa-edit"></i> Edit
                 </a>

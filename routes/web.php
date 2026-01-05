@@ -31,6 +31,8 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('categories', CategoryController::class);
         Route::post('categories/bulk-update', [CategoryController::class, 'bulkUpdate'])->name('categories.bulk-update');
         Route::post('categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus'])->name('categories.toggle-status');
+        Route::get('/categories/{category}/stats', [CategoryController::class, 'stats'])->name('categories.stats');
+        Route::get('/categories/{category}/export', [CategoryController::class, 'export'])->name('categories.export');
 
         // Products resource
         Route::resource('products', ProductController::class);

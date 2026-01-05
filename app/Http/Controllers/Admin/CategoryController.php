@@ -45,9 +45,11 @@ class CategoryController extends Controller
             }
         }
 
-        $categories = $query->orderBy('parent_id')
-            ->orderBy('name')
-            ->paginate(5);
+        // Order by parent categories first, then name
+        $query->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
+              ->orderBy('name');
+
+        $categories = $query->paginate(10);
 
         // Get parent categories for filter dropdown
         $parentCategories = Category::whereNull('parent_id')->get();
@@ -90,7 +92,7 @@ class CategoryController extends Controller
         Category::create($validated);
 
         return redirect()->route('admin.categories.index')
-            ->with('success', 'Category berhasil dibuat!');
+            ->with('success', 'Kategori berhasil dibuat!');
     }
 
     /**
@@ -170,8 +172,8 @@ class CategoryController extends Controller
 
         $category->update($validated);
 
-        return redirect()->route('admin.categories.index')
-            ->with('success', 'Category berhasil diperbarui!');
+        return redirect()->back()
+            ->with('success', 'Kategori berhasil diperbarui!');
     }
 
     /**
@@ -199,7 +201,7 @@ class CategoryController extends Controller
         $category->delete();
 
         return redirect()->route('admin.categories.index')
-            ->with('success', 'Category berhasil dihapus!');
+            ->with('success', 'Kategori berhasil dihapus!');
     }
 
     /**
@@ -245,58 +247,95 @@ class CategoryController extends Controller
     public function bulkUpdate(Request $request)
     {
         $request->validate([
-            'category_ids' => 'required|array',
+            'category_ids' => 'required',
             'category_ids.*' => 'exists:categories,id',
-            'action' => 'required|in:activate,deactivate,delete',
+            'action' => 'required|string|in:activate,deactivate,delete',
         ]);
 
-        $categories = Category::whereIn('id', $request->category_ids)->get();
+        $categoryIds = $request->category_ids;
+
+        // Convert comma-separated string to array if needed
+        if (is_string($categoryIds)) {
+            $categoryIds = explode(',', $categoryIds);
+        }
+
+        $categories = Category::whereIn('id', $categoryIds)->get();
+
+        if ($categories->isEmpty()) {
+            return redirect()->back()
+                ->with('error', 'Tidak ada kategori yang valid untuk diproses.');
+        }
+
+        $successCount = 0;
+        $errorMessages = [];
 
         switch ($request->action) {
             case 'activate':
-                $categories->each(function ($category) {
-                    $category->update(['is_active' => true]);
-                });
-                $message = 'Kategori yang dipilih berhasil diaktifkan!';
+                foreach ($categories as $category) {
+                    try {
+                        $category->update(['is_active' => true]);
+                        $successCount++;
+                    } catch (\Exception $e) {
+                        $errorMessages[] = "Kategori '{$category->name}': " . $e->getMessage();
+                    }
+                }
+                $message = "{$successCount} kategori berhasil diaktifkan!";
                 break;
 
             case 'deactivate':
-                $categories->each(function ($category) {
-                    $category->update(['is_active' => false]);
-                });
-                $message = 'Kategori yang dipilih berhasil dinonaktifkan!';
+                foreach ($categories as $category) {
+                    try {
+                        $category->update(['is_active' => false]);
+                        $successCount++;
+                    } catch (\Exception $e) {
+                        $errorMessages[] = "Kategori '{$category->name}': " . $e->getMessage();
+                    }
+                }
+                $message = "{$successCount} kategori berhasil dinonaktifkan!";
                 break;
 
             case 'delete':
-                $deletedCount = 0;
                 foreach ($categories as $category) {
-                    // Check if category can be deleted
-                    if ($category->products()->count() > 0 || $category->children()->count() > 0) {
-                        continue; // Skip categories with products or children
+                    try {
+                        // Check if category can be deleted
+                        if ($category->products()->count() > 0) {
+                            $errorMessages[] = "Kategori '{$category->name}' memiliki produk dan tidak dapat dihapus.";
+                            continue;
+                        }
+
+                        if ($category->children()->count() > 0) {
+                            $errorMessages[] = "Kategori '{$category->name}' memiliki sub-kategori dan tidak dapat dihapus.";
+                            continue;
+                        }
+
+                        // Delete image if exists
+                        if ($category->image && Storage::disk('public')->exists($category->image)) {
+                            Storage::disk('public')->delete($category->image);
+                        }
+
+                        $category->delete();
+                        $successCount++;
+                    } catch (\Exception $e) {
+                        $errorMessages[] = "Kategori '{$category->name}': " . $e->getMessage();
                     }
-
-                    // Delete image if exists
-                    if ($category->image && Storage::disk('public')->exists($category->image)) {
-                        Storage::disk('public')->delete($category->image);
-                    }
-
-                    $category->delete();
-                    $deletedCount++;
                 }
-
-                if ($deletedCount > 0) {
-                    $message = $deletedCount . ' kategori berhasil dihapus!';
-                } else {
-                    $message = 'Tidak ada kategori yang dapat dihapus (mungkin memiliki produk atau sub-kategori).';
-                }
+                $message = "{$successCount} kategori berhasil dihapus!";
                 break;
 
             default:
-                $message = 'Aksi tidak valid!';
+                return redirect()->back()
+                    ->with('error', 'Aksi tidak valid!');
         }
 
-        return redirect()->route('admin.categories.index')
+        // Prepare response
+        $response = redirect()->back()
             ->with('success', $message);
+
+        if (!empty($errorMessages)) {
+            $response->with('errors', $errorMessages);
+        }
+
+        return $response;
     }
 
     /**
@@ -304,11 +343,22 @@ class CategoryController extends Controller
      */
     public function toggleStatus(Category $category)
     {
-        $category->update(['is_active' => !$category->is_active]);
+        try {
+            $category->update(['is_active' => !$category->is_active]);
 
-        $status = $category->is_active ? 'diaktifkan' : 'dinonaktifkan';
+            $status = $category->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
-        return redirect()->back()
-            ->with('success', "Kategori berhasil {$status}!");
+            return response()->json([
+                'success' => true,
+                'message' => "Kategori berhasil {$status}!",
+                'status' => $category->is_active
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat mengubah status.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
 }
