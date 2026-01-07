@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('slug')->unique();
             $table->text('description')->nullable();
-            $table->string('image')->nullable();
+            $table->string('image')->nullable()->default('default-category.png');
             $table->boolean('is_active')->default(true);
             $table->integer('parent_id')->nullable();
             $table->timestamps();

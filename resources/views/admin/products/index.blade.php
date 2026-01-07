@@ -179,7 +179,7 @@
                             </td>
                             <td>
                                 @if($product->image)
-                                    <img src="{{ asset('storage/' . $product->image) }}"
+                                    <img src="{{ asset('storage/products/' . $product->image) }}"
                                          alt="{{ $product->name }}"
                                          class="img-thumbnail"
                                          style="width: 60px; height: 60px; object-fit: cover;">

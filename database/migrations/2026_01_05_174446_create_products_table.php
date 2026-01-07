@@ -33,19 +33,19 @@ return new class extends Migration
             $table->string('brand');
 
             // Info Produk
-            $table->string('skin_type')->nullable();
-            $table->text('ingredients')->nullable();
-            $table->text('benefits')->nullable();
-            $table->text('how_to_use')->nullable();
-            $table->text('warnings')->nullable();
+            $table->string('skin_type')->nullable()->comment('Jenis kulit yang sesuai untuk produk ini');
+            $table->text('ingredients')->nullable()->comment('Daftar bahan yang digunakan dalam produk');
+            $table->text('benefits')->nullable()->comment('Manfaat utama dari produk');
+            $table->text('how_to_use')->nullable()->comment('Instruksi penggunaan produk');
+            $table->text('warnings')->nullable()->comment('Peringatan atau efek samping yang mungkin terjadi');
 
             // Dimensi & Berat
-            $table->decimal('weight', 8, 2)->nullable(); // gram
-            $table->string('dimensions')->nullable(); // format: "panjang x lebar x tinggi"
+            $table->decimal('weight', 8, 2)->nullable()->comment('Dalam satuan gram');
+            $table->string('dimensions')->nullable()->comment('Format: panjang x lebar x tinggi. Dalam satuan cm'); // format: "panjang x lebar x tinggi"
 
             // Gambar
-            $table->string('image')->nullable();
-            $table->json('gallery')->nullable();
+            $table->string('image')->nullable()->default('default-product.png');
+            $table->json('gallery')->nullable()->comment('Menyimpan array URL gambar tambahan');
 
             // Status
             $table->boolean('is_featured')->default(false);
